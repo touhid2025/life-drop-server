@@ -32,11 +32,72 @@ async function run() {
     const db = client.db('lifedropDB');
     usersCollection = db.collection('users');
     donationRequestsCollection = db.collection('donationRequests');
-
+     const blogsCollection = db.collection("blogs");
     // Default route
     app.get('/', (req, res) => {
       res.send('🩸 LifeDrop server is running...');
     });
+
+   
+
+// POST → Create new blog
+app.post("/api/blogs", async (req, res) => {
+  const blog = req.body;
+  const result = await blogsCollection.insertOne(blog);
+  res.send(result);
+});
+
+// GET → All blogs
+// app.get("/api/blogs", async (req, res) => {
+//   const result = await blogsCollection.find().toArray();
+//   res.send(result);
+// });
+
+app.get('/api/blogs', async (req, res) => {
+  const { status } = req.query;
+  const filter = status ? { status } : {};
+
+  try {
+    const blogs = await blogsCollection.find(filter).sort({ createdAt: -1 }).toArray();
+    res.json(blogs);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch blogs" });
+  }
+});
+
+
+// GET a single blog by ID
+app.get('/api/blogs/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+    if (!blog) {
+      return res.status(404).json({ message: "Blog not found" });
+    }
+    res.json(blog);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch blog" });
+  }
+});
+
+
+// PATCH → Toggle publish/draft
+app.patch("/api/blogs/:id", async (req, res) => {
+  const id = req.params.id;
+  const { status } = req.body;
+  const result = await blogsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { status } }
+  );
+  res.send(result);
+});
+
+// DELETE → Blog
+app.delete("/api/blogs/:id", async (req, res) => {
+  const result = await blogsCollection.deleteOne({ _id: new ObjectId(req.params.id) });
+  res.send(result);
+});
+
 
     // --- USERS ---
 
