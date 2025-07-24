@@ -190,26 +190,7 @@ async function run() {
 });
 
 
-    // PUT /api/users/:id full update (optional, keep if needed)
-    app.put('/api/users/:id', async (req, res) => {
-      const userId = req.params.id;
-      const updatedData = req.body;
-
-      try {
-        const result = await usersCollection.updateOne(
-          { _id: new ObjectId(userId) },
-          { $set: updatedData }
-        );
-
-        if (result.modifiedCount === 1) {
-          res.json({ message: '✅ User updated successfully' });
-        } else {
-          res.status(404).json({ error: 'User not found or no changes made' });
-        }
-      } catch (err) {
-        res.status(500).json({ error: 'Failed to update user', details: err.message });
-      }
-    });
+    
 
     // POST /api/users create user
     app.post('/api/users', async (req, res) => {
@@ -229,6 +210,28 @@ async function run() {
       } catch (error) {
         console.error('❌ Failed to insert user:', error);
         res.status(500).json({ message: 'Server error' });
+      }
+    });
+
+
+    // PUT /api/users/:id full update (optional, keep if needed)
+    app.put('/api/users/:id', async (req, res) => {
+      const userId = req.params.id;
+      const updatedData = req.body;
+
+      try {
+        const result = await usersCollection.updateOne(
+          { _id: new ObjectId(userId) },
+          { $set: updatedData }
+        );
+
+        if (result.modifiedCount === 1) {
+          res.json({ message: '✅ User updated successfully' });
+        } else {
+          res.status(404).json({ error: 'User not found or no changes made' });
+        }
+      } catch (err) {
+        res.status(500).json({ error: 'Failed to update user', details: err.message });
       }
     });
 
@@ -350,6 +353,33 @@ app.put('/api/donation-requests/:id', async (req, res) => {
 });
 
 
+// again patch
+app.patch("/api/donation-requests/:id/donate", async (req, res) => {
+  const { id } = req.params;
+  const { donorName, donorEmail } = req.body;
+
+  try {
+    const result = await donationRequestsCollection.updateOne(
+      { _id: new ObjectId(id), donationStatus: "pending" }, // only allow donation if still pending
+      {
+        $set: {
+          donationStatus: "inprogress",
+          donorName,
+          donorEmail,
+        },
+      }
+    );
+
+    if (result.modifiedCount === 1) {
+      res.status(200).json({ message: "Donation confirmed" });
+    } else {
+      res.status(404).json({ message: "Request not found or already taken" });
+    }
+  } catch (error) {
+    res.status(500).json({ message: "Failed to confirm donation" });
+  }
+});
+
 // PATCH: Update donation status
 app.patch("/api/donation-requests/:id", async (req, res) => {
   const { id } = req.params;
@@ -370,6 +400,8 @@ app.patch("/api/donation-requests/:id", async (req, res) => {
     res.status(500).json({ message: "Failed to update status" });
   }
 });
+
+
 
 
 // delete
