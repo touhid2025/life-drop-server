@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const Stripe = require("stripe");
+const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
 const app = express();
@@ -34,6 +36,8 @@ async function run() {
     usersCollection = db.collection('users');
     donationRequestsCollection = db.collection('donationRequests');
     blogsCollection = db.collection('blogs');
+    donationsCollection =db.collection('donations');
+
 
     // Default route
     app.get('/', (req, res) => {
@@ -117,6 +121,76 @@ async function run() {
     res.status(500).json({ message: 'Failed to fetch users' });
   }
 });
+
+
+app.get("/api/search-donors", async (req, res) => {
+  const { bloodGroup, district, upazila } = req.query;
+
+  if (!bloodGroup || !district || !upazila) {
+    return res.status(400).json({ error: "Missing search parameters." });
+  }
+
+  try {
+    const donors = await usersCollection.find({
+      role: "donor",
+      status: "active",
+      bloodGroup,
+      district,
+      upazila
+    }).toArray();
+
+    res.json({ donors });
+  } catch (error) {
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+
+// stripe
+// Add to your Express server
+
+
+app.post("/api/create-payment-intent", async (req, res) => {
+  const { amount } = req.body;
+  console.log("Amount received from client:", amount);
+
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: "Invalid donation amount." });
+  }
+
+  try {
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: Math.round(amount * 100), // use Math.round
+      currency: "usd",
+      payment_method_types: ["card"],
+    });
+
+    console.log("PaymentIntent created:", paymentIntent.id);
+
+    res.send({
+      clientSecret: paymentIntent.client_secret,
+    });
+  } catch (err) {
+    console.error("Stripe Error:", err.message);
+    res.status(500).send({ error: err.message });
+  }
+});
+
+app.post("/api/donations", async (req, res) => {
+  try {
+    const donation = req.body;
+    const result = await donationsCollection.insertOne(donation);
+    res.status(201).send({ success: true, result });
+  } catch (err) {
+    console.error("Error saving donation:", err);
+    res.status(500).send({ success: false, error: "Server Error" });
+  }
+});
+
+
+
+
+
 
     // GET /api/users with pagination and filtering
     // app.get('/api/users', async (req, res) => {
