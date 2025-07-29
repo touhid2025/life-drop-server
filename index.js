@@ -267,7 +267,7 @@ app.get('/api/dashboard-summary', async (req, res) => {
     }
 
     const result = await usersCollection.updateOne(
-      { _id: new ObjectId(id) }, // make sure it's _id
+      { _id: new ObjectId(id) }, 
       { $set: updatedData }
     );
 
