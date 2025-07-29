@@ -28,9 +28,9 @@ let blogsCollection;
 
 async function run() {
   try {
-    await client.connect();
-    await client.db('admin').command({ ping: 1 });
-    console.log('✅ Successfully connected to MongoDB');
+   
+    // await client.db('admin').command({ ping: 1 });
+    // console.log('✅ Successfully connected to MongoDB');
 
     const db = client.db('lifedropDB');
     usersCollection = db.collection('users');
@@ -88,39 +88,10 @@ async function run() {
       res.send(result);
     });
 
-    // --- USERS ---
-    app.get('/api/users', async (req, res) => {
-  try {
-    const { email, status, page = 1, limit = 10 } = req.query;
+    
 
-    // যদি email দেওয়া থাকে, তাহলে শুধু ঐ ইউজারই ফেরত দাও
-    if (email) {
-      const user = await usersCollection.findOne({ email });
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      return res.status(200).json(user);
-    }
 
-    // নাহলে pagination সহ সব ইউজার ফেরত দাও
-    const query = status ? { status } : {};
 
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
-
-    const total = await usersCollection.countDocuments(query);
-    const users = await usersCollection
-      .find(query)
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .toArray();
-
-    res.status(200).json({ users, total });
-  } catch (error) {
-    console.error('Failed to fetch users:', error);
-    res.status(500).json({ message: 'Failed to fetch users' });
-  }
-});
 
 
 app.get("/api/search-donors", async (req, res) => {
@@ -147,8 +118,6 @@ app.get("/api/search-donors", async (req, res) => {
 
 
 // stripe
-// Add to your Express server
-
 
 app.post("/api/create-payment-intent", async (req, res) => {
   const { amount } = req.body;
@@ -188,56 +157,106 @@ app.post("/api/donations", async (req, res) => {
 });
 
 
+app.get("/api/donations", async (req, res) => {
+  try {
+    const donations = await donationsCollection.find({}).toArray();
+    res.status(200).json(donations);
+  } catch (error) {
+    console.error("Error fetching donations:", error);
+    res.status(500).json({ message: "Failed to fetch donations", error });
+  }
+});
+
+
+
+// all route in one
+// In your Express backend
+app.get('/api/dashboard-summary', async (req, res) => {
+  try {
+    const usersCollection = db.collection('users');
+    const donationsCollection = db.collection('donations');
+    const donationRequestsCollection = db.collection('donationRequests');
+
+
+    const totalDonors = await usersCollection.countDocuments({ role: "donor" });
+
+    const donations = await donationsCollection.find().toArray();
+    const totalFunding = donations.reduce((sum, d) => sum + parseFloat(d.amount), 0);
+
+    const totalDonationRequests = await donationRequestsCollection.countDocuments();
+
+    res.json({
+      totalDonors,
+      totalFunding,
+      totalDonationRequests
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to load dashboard summary" });
+  }
+});
+  
+
+    // POST /api/users create user
+    app.post('/api/users', async (req, res) => {
+      try {
+        const user = req.body;
+
+        const exists = await usersCollection.findOne({ email: user.email });
+        if (exists) {
+          return res.status(409).json({ message: 'User already exists' });
+        }
+
+        const result = await usersCollection.insertOne(user);
+        res.status(201).json({
+          message: '✅ User created successfully',
+          insertedId: result.insertedId,
+        });
+      } catch (error) {
+        console.error('❌ Failed to insert user:', error);
+        res.status(500).json({ message: 'Server error' });
+      }
+    });
 
 
 
 
-    // GET /api/users with pagination and filtering
-    // app.get('/api/users', async (req, res) => {
-    //   try {
-    //     const { status, page = 1, limit = 10 } = req.query;
-    //     const query = status ? { status } : {};
+// --- USERS ---
+    app.get('/api/users', async (req, res) => {
+  try {
+    const { email, status, page = 1, limit = 10 } = req.query;
 
-    //     const pageNum = parseInt(page);
-    //     const limitNum = parseInt(limit);
+    // যদি email দেওয়া থাকে, তাহলে শুধু ঐ ইউজারই ফেরত দাও
+    if (email) {
+      const user = await usersCollection.findOne({ email });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      return res.status(200).json(user);
+    }
 
-    //     const total = await usersCollection.countDocuments(query);
-    //     const users = await usersCollection
-    //       .find(query)
-    //       .skip((pageNum - 1) * limitNum)
-    //       .limit(limitNum)
-    //       .toArray();
+    // নাহলে pagination সহ সব ইউজার ফেরত দাও
+    const query = status ? { status } : {};
 
-    //     res.status(200).json({ users, total });
-    //   } catch (error) {
-    //     console.error('Failed to fetch users:', error);
-    //     res.status(500).json({ message: 'Failed to fetch users' });
-    //   }
-    // });
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
 
-    // PATCH /api/users/:id partial update
-    // app.patch('/api/users/:id', async (req, res) => {
-    //   const userId = req.params.id;
-    //   const updatedData = req.body;
+    const total = await usersCollection.countDocuments(query);
+    const users = await usersCollection
+      .find(query)
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
+      .toArray();
 
-    //   try {
-    //     const result = await usersCollection.updateOne(
-    //       { _id: new ObjectId(userId) },
-    //       { $set: updatedData }
-    //     );
+    res.status(200).json({ users, total });
+  } catch (error) {
+    console.error('Failed to fetch users:', error);
+    res.status(500).json({ message: 'Failed to fetch users' });
+  }
+});
 
-    //     if (result.modifiedCount === 1) {
-    //       res.json({ message: '✅ User updated successfully' });
-    //     } else {
-    //       res.status(404).json({ error: 'User not found or no changes made' });
-    //     }
-    //   } catch (err) {
-    //     console.error('Failed to update user:', err);
-    //     res.status(500).json({ error: 'Failed to update user', details: err.message });
-    //   }
-    // });
 
-    app.patch('/api/users/:id', async (req, res) => {
+
+ app.patch('/api/users/:id', async (req, res) => {
   const id = req.params.id;
   const updatedData = req.body;
 
@@ -263,31 +282,6 @@ app.post("/api/donations", async (req, res) => {
   }
 });
 
-
-    
-
-    // POST /api/users create user
-    app.post('/api/users', async (req, res) => {
-      try {
-        const user = req.body;
-
-        const exists = await usersCollection.findOne({ email: user.email });
-        if (exists) {
-          return res.status(409).json({ message: 'User already exists' });
-        }
-
-        const result = await usersCollection.insertOne(user);
-        res.status(201).json({
-          message: '✅ User created successfully',
-          insertedId: result.insertedId,
-        });
-      } catch (error) {
-        console.error('❌ Failed to insert user:', error);
-        res.status(500).json({ message: 'Server error' });
-      }
-    });
-
-
     // PUT /api/users/:id full update (optional, keep if needed)
     app.put('/api/users/:id', async (req, res) => {
       const userId = req.params.id;
@@ -308,6 +302,10 @@ app.post("/api/donations", async (req, res) => {
         res.status(500).json({ error: 'Failed to update user', details: err.message });
       }
     });
+
+   
+   
+
 
     // --- DONATION REQUESTS ---
 
@@ -331,18 +329,7 @@ app.post('/api/donation-requests', async (req, res) => {
   }
 });
 
-// Get all donation requests (admin)
-// app.get('/api/donation-requests', async (req, res) => {
-//   try {
-//     const requests = await donationRequestsCollection
-//       .find()
-//       .sort({ createdAt: -1 }) // Most recent first
-//       .toArray();
-//     res.status(200).json(requests);
-//   } catch (error) {
-//     res.status(500).json({ message: 'Failed to fetch donation requests' });
-//   }
-// });
+
 
 // Backend: GET /api/donation-requests
 app.get('/api/donation-requests', async (req, res) => {
