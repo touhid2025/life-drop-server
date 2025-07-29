@@ -96,14 +96,14 @@ async function run() {
 
 app.get("/api/search-donors", async (req, res) => {
   const { bloodGroup, district, upazila } = req.query;
-
+  
   if (!bloodGroup || !district || !upazila) {
     return res.status(400).json({ error: "Missing search parameters." });
   }
 
   try {
     const donors = await usersCollection.find({
-      role: "donor",
+     
       status: "active",
       bloodGroup,
       district,
